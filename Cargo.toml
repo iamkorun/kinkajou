@@ -1,0 +1,32 @@
+[package]
+name = "kinkajou"
+version = "0.1.0"
+edition = "2021"
+description = "Find missing and dead env vars by cross-referencing your code and .env files"
+license = "MIT"
+repository = "https://github.com/iamkorun/kinkajou"
+readme = "README.md"
+keywords = ["dotenv", "env", "cli", "lint", "dev-tools"]
+categories = ["command-line-utilities", "development-tools"]
+
+[[bin]]
+name = "kinkajou"
+path = "src/main.rs"
+
+[lib]
+name = "kinkajou"
+path = "src/lib.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+anyhow = "1"
+colored = "3"
+walkdir = "2"
+regex = "1"
+once_cell = "1"
+globset = "0.4"
+
+[dev-dependencies]
+tempfile = "3"
+assert_cmd = "2"
+predicates = "3"
