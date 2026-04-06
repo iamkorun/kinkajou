@@ -75,7 +75,12 @@ pub fn run() {
     let path = match cli.path.canonicalize() {
         Ok(p) => p,
         Err(e) => {
-            eprintln!("{} cannot access '{}': {}", "error:".red().bold(), cli.path.display(), e);
+            eprintln!(
+                "{} cannot access '{}': {}",
+                "error:".red().bold(),
+                cli.path.display(),
+                e
+            );
             process::exit(2);
         }
     };

@@ -49,13 +49,7 @@ pub fn compute(scan: &ScanResult, env: &EnvFiles) -> Report {
 
 /// Render the report to stdout. If `verbose` is true, each reference is
 /// annotated with the file and line where it was found.
-pub fn print(
-    report: &Report,
-    scan: &ScanResult,
-    env: &EnvFiles,
-    filter: Filter,
-    verbose: bool,
-) {
+pub fn print(report: &Report, scan: &ScanResult, env: &EnvFiles, filter: Filter, verbose: bool) {
     let show_missing = matches!(filter, Filter::All | Filter::MissingOnly);
     let show_dead = matches!(filter, Filter::All | Filter::DeadOnly);
 
@@ -81,12 +75,7 @@ pub fn print(
             if verbose {
                 if let Some(refs) = scan.refs.get(name) {
                     for r in refs {
-                        println!(
-                            "      {} {}:{}",
-                            "at".dimmed(),
-                            r.file.display(),
-                            r.line
-                        );
+                        println!("      {} {}:{}", "at".dimmed(), r.file.display(), r.line);
                     }
                 }
             }
@@ -108,12 +97,7 @@ pub fn print(
             if verbose {
                 if let Some(defs) = env.defs.get(name) {
                     for d in defs {
-                        println!(
-                            "      {} {}:{}",
-                            "at".dimmed(),
-                            d.file.display(),
-                            d.line
-                        );
+                        println!("      {} {}:{}", "at".dimmed(), d.file.display(), d.line);
                     }
                 }
             }

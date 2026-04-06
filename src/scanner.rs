@@ -190,12 +190,7 @@ fn build_ignore_set(patterns: &[String]) -> GlobSet {
     builder.build().unwrap_or_else(|_| GlobSet::empty())
 }
 
-fn scan_text(
-    content: &str,
-    lang: Language,
-    path: &Path,
-    out: &mut BTreeMap<String, Vec<EnvRef>>,
-) {
+fn scan_text(content: &str, lang: Language, path: &Path, out: &mut BTreeMap<String, Vec<EnvRef>>) {
     for (lineno, line) in content.lines().enumerate() {
         // Quick skip for comments in shell so we do not match $FOO in comments?
         // We intentionally keep comments — devs reference env in comments too and

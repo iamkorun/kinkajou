@@ -108,11 +108,7 @@ fn ignore_flag_skips_files() {
     .unwrap();
     Command::cargo_bin("kinkajou")
         .unwrap()
-        .args([
-            dir.path().to_str().unwrap(),
-            "--ignore",
-            "src/ignored.rs",
-        ])
+        .args([dir.path().to_str().unwrap(), "--ignore", "src/ignored.rs"])
         .assert()
         .success()
         .stdout(contains("BAZ").not());

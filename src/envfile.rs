@@ -72,19 +72,19 @@ fn parse_line(line: &str) -> Option<&str> {
     if trimmed.is_empty() || trimmed.starts_with('#') {
         return None;
     }
-    let trimmed = trimmed.strip_prefix("export ").unwrap_or(trimmed).trim_start();
+    let trimmed = trimmed
+        .strip_prefix("export ")
+        .unwrap_or(trimmed)
+        .trim_start();
     let eq = trimmed.find('=')?;
     let name = trimmed[..eq].trim();
     if name.is_empty() {
         return None;
     }
-    if !name
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '_')
-    {
+    if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
         return None;
     }
-    if name.chars().next().map_or(true, |c| c.is_ascii_digit()) {
+    if name.chars().next().is_none_or(|c| c.is_ascii_digit()) {
         return None;
     }
     Some(name)
