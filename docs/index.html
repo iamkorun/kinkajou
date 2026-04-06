@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>kinkajou — Find missing and dead env vars before they find you</title>
+  <meta name="description" content="kinkajou cross-references your source code against your .env files to catch missing vars that crash at runtime and dead vars that clutter your config.">
+
+  <!-- SVG favicon: raccoon emoji -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A6%9D%3C/text%3E%3C/svg%3E">
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="kinkajou — Find missing and dead env vars">
+  <meta property="og:description" content="Cross-reference your source code against your .env files. Catch missing vars that crash at runtime and dead vars that rot in your config.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://iamkorun.github.io/kinkajou">
+  <meta property="og:image" content="https://iamkorun.github.io/kinkajou/og.png">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="kinkajou — Find missing and dead env vars">
+  <meta name="twitter:description" content="Cross-reference your source code against your .env files. Never again ship a missing env var to production.">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            surface: {
+              0: '#080b10',
+              1: '#0f1319',
+              2: '#161c24',
+              3: '#1e2733',
+            },
+            accent: {
+              DEFAULT: '#38bdf8',
+              dim: '#0ea5e9',
+              bright: '#7dd3fc',
+            },
+            miss: '#f87171',
+            dead: '#fbbf24',
+            ok:   '#4ade80',
+          },
+        },
+      },
+    }
+  </script>
+
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    code, pre, .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+    .fade-in {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+    .fade-in.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .terminal {
+      background: #060a0f;
+      border: 1px solid #1e2733;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .terminal-bar {
+      background: #0c1017;
+      padding: 10px 16px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .terminal-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+
+    .copy-btn {
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .copy-btn:hover {
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+    }
+
+    .tab-btn.active {
+      background: rgba(14, 165, 233, 0.12);
+      color: #7dd3fc;
+      border-color: #0ea5e9;
+    }
+
+    .hero-glow {
+      background: radial-gradient(ellipse 70% 40% at 50% 0%, rgba(56,189,248,0.07) 0%, transparent 70%);
+    }
+
+    .feature-card {
+      background: linear-gradient(135deg, #0f1319 0%, #0c1117 100%);
+      border: 1px solid #1e2733;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .feature-card:hover {
+      border-color: #0ea5e9;
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+
+<body class="bg-surface-0 text-gray-300 antialiased">
+
+  <!-- Hero -->
+  <section class="hero-glow min-h-[92vh] flex flex-col items-center justify-center px-6 text-center">
+    <div class="fade-in">
+      <p class="text-7xl mb-5 select-none">🦝</p>
+      <h1 class="text-5xl sm:text-7xl font-extrabold text-white tracking-tight mb-4 leading-none">
+        kinkajou
+      </h1>
+      <p class="text-lg sm:text-xl text-gray-400 max-w-xl mx-auto mb-3 leading-relaxed">
+        Find missing and dead env vars<br class="hidden sm:block">
+        before they find you.
+      </p>
+      <p class="text-sm text-gray-600 mb-10 max-w-md mx-auto">
+        Cross-reference your source code against every <code class="text-accent text-xs">.env</code> file in one pass.
+      </p>
+
+      <!-- Install command -->
+      <div class="inline-flex items-center gap-3 bg-surface-2 border border-surface-3 rounded-lg px-5 py-3 font-mono text-sm sm:text-base">
+        <span class="text-gray-600 select-none">$</span>
+        <span class="text-accent-bright">cargo install kinkajou</span>
+        <button
+          id="copy-btn"
+          class="copy-btn ml-2 px-2 py-1 rounded-md text-xs text-gray-500 border border-transparent"
+          onclick="copyInstall()"
+          aria-label="Copy install command"
+        >copy</button>
+      </div>
+    </div>
+
+    <div class="mt-7 fade-in" style="transition-delay: 0.15s;">
+      <a href="https://github.com/iamkorun/kinkajou" class="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-300 transition-colors">
+        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.387.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.694.825.576C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12z"/></svg>
+        View on GitHub
+      </a>
+    </div>
+  </section>
+
+  <!-- The Problem / Solution -->
+  <section class="max-w-6xl mx-auto px-6 pb-28">
+    <div class="grid lg:grid-cols-2 gap-8 items-start">
+
+      <!-- Problem -->
+      <div class="fade-in">
+        <h2 class="text-2xl font-bold text-white mb-4">The problem</h2>
+        <p class="text-gray-400 text-sm leading-relaxed mb-4">
+          You add <code class="text-miss text-xs">env::var("STRIPE_WEBHOOK_SECRET")</code> to your payments module.
+          You forget to update <code class="text-accent text-xs">.env.example</code>.
+          CI passes. The deploy goes green. Then production crashes.
+        </p>
+        <p class="text-gray-400 text-sm leading-relaxed mb-4">
+          The other side: your <code class="text-accent text-xs">.env</code> file has
+          <code class="text-dead text-xs">OLD_REDIS_URL</code>, <code class="text-dead text-xs">LEGACY_STRIPE_KEY</code>,
+          and <code class="text-dead text-xs">DEBUG_VERBOSE</code> — credentials nobody uses,
+          nobody rotates, and nobody dares delete.
+        </p>
+        <div class="terminal">
+          <div class="terminal-bar">
+            <div class="terminal-dot bg-red-500/80"></div>
+            <div class="terminal-dot bg-yellow-500/80"></div>
+            <div class="terminal-dot bg-green-500/80"></div>
+            <span class="ml-3 text-xs text-gray-600 font-mono">production logs</span>
+          </div>
+          <div class="p-5 font-mono text-xs leading-relaxed overflow-x-auto">
+            <p class="text-gray-600">thread 'main' panicked at src/payments.rs:8:</p>
+            <p class="text-miss font-bold">called `Result::unwrap()` on an `Err` value:</p>
+            <p class="text-miss">NotPresent: "STRIPE_WEBHOOK_SECRET"</p>
+            <br>
+            <p class="text-gray-600">note: run with `RUST_BACKTRACE=1`</p>
+            <p class="text-gray-600">  for a backtrace</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Solution -->
+      <div class="fade-in" style="transition-delay: 0.1s;">
+        <h2 class="text-2xl font-bold text-white mb-4">The fix</h2>
+        <p class="text-gray-400 text-sm leading-relaxed mb-4">
+          Run <code class="text-accent text-xs">kinkajou</code> before you deploy.
+          It scans every source file for env var reads, parses every <code class="text-accent text-xs">.env</code>
+          variant, and reports the mismatch — both directions.
+        </p>
+        <p class="text-gray-400 text-sm leading-relaxed mb-4">
+          Add <code class="text-accent text-xs">--check</code> to your CI pipeline and env var drift
+          becomes a failing build, not a 2 AM incident.
+        </p>
+        <div class="terminal">
+          <div class="terminal-bar">
+            <div class="terminal-dot bg-red-500/80"></div>
+            <div class="terminal-dot bg-yellow-500/80"></div>
+            <div class="terminal-dot bg-green-500/80"></div>
+            <span class="ml-3 text-xs text-gray-600 font-mono">~/my-project</span>
+          </div>
+          <div class="p-5 font-mono text-xs leading-relaxed overflow-x-auto">
+            <p class="text-gray-500">$ <span class="text-white">kinkajou</span></p>
+            <br>
+            <p class="text-miss font-bold whitespace-pre">  MISSING  referenced in code, not in any .env</p>
+            <p class="text-gray-700 whitespace-pre">  ──────────────────────────────────────────────</p>
+            <p class="whitespace-pre">  <span class="text-miss">DATABASE_URL</span>    <span class="text-gray-500">src/db.rs:14</span></p>
+            <p class="whitespace-pre">  <span class="text-miss">STRIPE_SECRET</span>   <span class="text-gray-500">src/payments.rs:8</span></p>
+            <br>
+            <p class="text-dead font-bold whitespace-pre">  DEAD  defined in .env, never read by code</p>
+            <p class="text-gray-700 whitespace-pre">  ──────────────────────────────────────────────</p>
+            <p class="whitespace-pre">  <span class="text-dead">OLD_API_KEY</span>     <span class="text-gray-500">.env</span></p>
+            <br>
+            <p class="whitespace-pre">  <span class="text-miss font-bold">✗</span> 2 missing (will crash), 1 dead (safe to remove)</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="max-w-5xl mx-auto px-6 pb-28">
+    <h2 class="text-3xl font-bold text-white text-center mb-14 fade-in">Why kinkajou?</h2>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div class="fade-in feature-card rounded-xl p-6">
+        <div class="text-2xl mb-3">🔎</div>
+        <h3 class="text-white font-semibold text-base mb-2">Two-way analysis</h3>
+        <p class="text-gray-500 text-sm">Catches both missing vars (runtime crash waiting to happen) and dead vars (stale credentials rotting in your config).</p>
+      </div>
+      <div class="fade-in feature-card rounded-xl p-6" style="transition-delay: 0.07s;">
+        <div class="text-2xl mb-3">🌐</div>
+        <h3 class="text-white font-semibold text-base mb-2">Cross-language</h3>
+        <p class="text-gray-500 text-sm">Scans Rust, Python, JavaScript, TypeScript, Go, and Shell in a single pass. Monorepos with mixed stacks just work.</p>
+      </div>
+      <div class="fade-in feature-card rounded-xl p-6" style="transition-delay: 0.14s;">
+        <div class="text-2xl mb-3">📁</div>
+        <h3 class="text-white font-semibold text-base mb-2">Multi-env aware</h3>
+        <p class="text-gray-500 text-sm">Reads <code class="text-accent text-xs">.env</code>, <code class="text-accent text-xs">.env.local</code>, <code class="text-accent text-xs">.env.example</code>, <code class="text-accent text-xs">.env.production</code>, and more. If a var exists in any variant, it counts.</p>
+      </div>
+      <div class="fade-in feature-card rounded-xl p-6">
+        <div class="text-2xl mb-3">🤖</div>
+        <h3 class="text-white font-semibold text-base mb-2">CI-ready</h3>
+        <p class="text-gray-500 text-sm"><code class="text-accent text-xs">--check</code> exits 1 on any issue. Drop it into GitHub Actions and turn env drift into a failing build before it reaches prod.</p>
+      </div>
+      <div class="fade-in feature-card rounded-xl p-6" style="transition-delay: 0.07s;">
+        <div class="text-2xl mb-3">⚡</div>
+        <h3 class="text-white font-semibold text-base mb-2">Zero config</h3>
+        <p class="text-gray-500 text-sm">Point it at a directory and go. No config files, no manifest, no setup. Sane defaults ignore <code class="text-accent text-xs">target/</code>, <code class="text-accent text-xs">node_modules/</code>, and other build artifacts.</p>
+      </div>
+      <div class="fade-in feature-card rounded-xl p-6" style="transition-delay: 0.14s;">
+        <div class="text-2xl mb-3">🦀</div>
+        <h3 class="text-white font-semibold text-base mb-2">Pure Rust</h3>
+        <p class="text-gray-500 text-sm">Single static binary. No runtime, no interpreter, no dependencies to install. Ships as one file that runs everywhere.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Usage -->
+  <section class="max-w-3xl mx-auto px-6 pb-28">
+    <h2 class="text-3xl font-bold text-white text-center mb-10 fade-in">Usage</h2>
+    <div class="space-y-6 fade-in">
+
+      <div>
+        <p class="text-sm text-gray-500 mb-2 font-mono">Default scan</p>
+        <div class="terminal">
+          <div class="p-4 font-mono text-xs sm:text-sm overflow-x-auto">
+            <p class="text-gray-500">$ <span class="text-white">kinkajou</span></p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="text-sm text-gray-500 mb-2 font-mono">CI mode — fails the build if anything is wrong</p>
+        <div class="terminal">
+          <div class="p-4 font-mono text-xs sm:text-sm overflow-x-auto">
+            <p class="text-gray-500">$ <span class="text-white">kinkajou --check</span></p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="text-sm text-gray-500 mb-2 font-mono">Report only what matters right now</p>
+        <div class="terminal">
+          <div class="p-4 font-mono text-xs sm:text-sm overflow-x-auto">
+            <p class="text-gray-500">$ <span class="text-white">kinkajou --only missing</span></p>
+            <p class="text-gray-500">$ <span class="text-white">kinkajou --only dead</span></p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="text-sm text-gray-500 mb-2 font-mono">Ignore generated or vendored paths</p>
+        <div class="terminal">
+          <div class="p-4 font-mono text-xs sm:text-sm overflow-x-auto">
+            <p class="text-gray-500">$ <span class="text-white">kinkajou --ignore "vendor/**"</span></p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Install -->
+  <section class="max-w-3xl mx-auto px-6 pb-28">
+    <h2 class="text-3xl font-bold text-white text-center mb-10 fade-in">Install</h2>
+    <div class="fade-in">
+      <div class="flex gap-2 mb-4">
+        <button class="tab-btn active text-sm font-medium px-4 py-2 rounded-lg border border-transparent text-gray-400 transition-all" onclick="switchTab(this, 'tab-cargo')">cargo</button>
+        <button class="tab-btn text-sm font-medium px-4 py-2 rounded-lg border border-transparent text-gray-400 transition-all" onclick="switchTab(this, 'tab-source')">source</button>
+      </div>
+      <div class="bg-surface-1 border border-surface-3 rounded-xl p-5">
+        <div id="tab-cargo" class="tab-content">
+          <pre class="font-mono text-sm text-accent-bright">cargo install kinkajou</pre>
+        </div>
+        <div id="tab-source" class="tab-content hidden">
+          <pre class="font-mono text-sm text-accent-bright leading-relaxed">git clone https://github.com/iamkorun/kinkajou.git
+cd kinkajou
+cargo install --path .</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="border-t border-surface-3 py-12 px-6">
+    <div class="max-w-3xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-gray-600">
+      <p>MIT License · Built with 🦀 Rust</p>
+      <div class="flex items-center gap-6">
+        <a href="https://github.com/iamkorun/kinkajou" class="hover:text-gray-300 transition-colors flex items-center gap-2">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.387.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.694.825.576C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12z"/></svg>
+          Star on GitHub
+        </a>
+        <a href="https://buymeacoffee.com/iamkorun" class="hover:text-gray-300 transition-colors">
+          ☕ Buy Me a Coffee
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Scroll animations
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+        }
+      });
+    }, { threshold: 0.08 });
+
+    document.querySelectorAll('.fade-in').forEach(function(el) {
+      observer.observe(el);
+    });
+
+    // Trigger hero immediately
+    document.querySelectorAll('section:first-of-type .fade-in').forEach(function(el) {
+      el.classList.add('visible');
+    });
+
+    // Copy install command
+    function copyInstall() {
+      var btn = document.getElementById('copy-btn');
+      navigator.clipboard.writeText('cargo install kinkajou').then(function() {
+        btn.textContent = 'copied!';
+        btn.style.color = '#4ade80';
+        setTimeout(function() {
+          btn.textContent = 'copy';
+          btn.style.color = '';
+        }, 2000);
+      });
+    }
+
+    // Tabs
+    function switchTab(btn, tabId) {
+      document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+      document.querySelectorAll('.tab-content').forEach(function(c) { c.classList.add('hidden'); });
+      btn.classList.add('active');
+      document.getElementById(tabId).classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>
